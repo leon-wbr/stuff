@@ -14,7 +14,7 @@ const WHEN = [
   { where: "someday", label: "Someday", Icon: ArchiveIcon, color: "text-someday" },
 ] as const;
 
-/** The Quick Entry window: a to-do from anywhere, opened with Ctrl+Space. */
+/** The Quick Entry window: a to-do from anywhere, opened with the shortcut set in Settings. */
 export function QuickEntry() {
   const change = useChange();
   const w = useWorld();
@@ -47,6 +47,14 @@ export function QuickEntry() {
       void blur.then((f) => f());
     };
   }, []);
+  const projectsIn = (area: string | null, indent = "") =>
+    w.projects
+      .filter((p) => p.status === "open" && !p.trashed && (p.area ?? null) === area)
+      .map((p) => (
+        <option key={p.id} value={`project:${p.id}`}>
+          {indent + p.title}
+        </option>
+      ));
   const save = () => {
     if (!title.trim()) return close();
     change((ctx) => {
@@ -62,7 +70,13 @@ export function QuickEntry() {
         e.preventDefault();
         save();
       }}
-      onKeyDown={(e) => e.key === "Escape" && close()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") close();
+        if (e.key === "Enter" && e.metaKey) {
+          e.preventDefault();
+          save();
+        }
+      }}
       className="flex h-screen flex-col gap-2 rounded-xl border bg-card p-4 text-ui"
     >
       <input
@@ -91,12 +105,13 @@ export function QuickEntry() {
             aria-label={label}
             aria-pressed={when === where}
             onClick={() => setWhen(where)}
-            className={`rounded-md p-1.5 ${when === where ? "bg-accent" : "hover:bg-muted"}`}
+            className={`flex items-center gap-1 rounded-md p-1.5 ${when === where ? "bg-accent pr-2" : "hover:bg-muted"}`}
           >
             <Icon
               weight={where === "today" || where === "evening" ? "fill" : "regular"}
               className={`size-4 ${color}`}
             />
+            {when === where && <span className="text-meta">{label}</span>}
           </button>
         ))}
         <select
@@ -106,26 +121,21 @@ export function QuickEntry() {
           className="ml-2 max-w-48 rounded-md bg-muted px-2 py-1"
         >
           <option value="">No list</option>
+          {projectsIn(null)}
           {w.areas
             .filter((a) => !a.trashed)
-            .map((a) => (
+            .map((a) => [
               <option key={a.id} value={`area:${a.id}`}>
                 {a.title}
-              </option>
-            ))}
-          {w.projects
-            .filter((p) => p.status === "open" && !p.trashed)
-            .map((p) => (
-              <option key={p.id} value={`project:${p.id}`}>
-                {p.title}
-              </option>
-            ))}
+              </option>,
+              projectsIn(a.id, "\u2003"),
+            ])}
         </select>
         <span className="flex-1" />
         <Button type="button" size="sm" variant="ghost" onClick={close}>
           Cancel
         </Button>
-        <Button type="submit" size="sm">
+        <Button type="submit" size="sm" title="Save (⌘↩)">
           Save
         </Button>
       </div>

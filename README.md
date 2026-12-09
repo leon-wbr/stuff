@@ -39,7 +39,7 @@ Optional: `scripts/local-signing-identity.sh` creates a self-signed "Stuff Local
 
 ## Using it
 
-- **Quick Entry**: Ctrl+Space from anywhere.
+- **Quick Entry**: Ctrl+Space from anywhere; change or turn off the shortcut in Settings → Quick Entry. ⌘↩ saves.
 - **Keyboard**: ⌘N new to-do, Space new to-do below, ⌥⌘N new project, ⇧⌘N new heading, ⌘K complete, ⌥⌘K cancel, ⌘T Today, ⌘E This Evening, ⌘R Anytime, ⌘O Someday, ⌘S When, ⇧⌘D deadline, ⇧⌘M move, ⇧⌘T tags, ⇧⌘C checklist, ⇧⌘R repeat, ⌘D duplicate, ⌘Z undo, ⇧⌘Z redo, ⌃⌘S hide the sidebar, ⌘F Quick Find, ⌘1–⌘7 lists, ⌃⌘N new window. Start typing anywhere to jump to a list or to-do.
 - **Right-click** anything (to-dos, a selection, projects, areas, headings, sidebar lists) for its actions; each shows its shortcut.
 - **Drag** to-dos to reorder them or onto a list in the sidebar to move them; drag the + button to put a new to-do exactly where you want it.
