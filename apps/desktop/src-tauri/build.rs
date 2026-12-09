@@ -22,6 +22,7 @@ fn main() {
             "folder_write",
             "new_window",
             "quick_entry",
+            "set_quick_entry_shortcut",
         ]),
     ))
     .expect("failed to run tauri-build");

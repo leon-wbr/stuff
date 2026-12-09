@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicI32, AtomicU32, Ordering};
 use nostr::prelude::{Event, Keys, ToBech32};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
-use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 use store::{Dirty, Published, Store};
 
@@ -282,6 +282,50 @@ fn quick_entry(app: AppHandle) {
     toggle_quick_entry(&app);
 }
 
+/// This Mac's Quick Entry shortcut, as `combo` in `core/keys.ts` writes it; empty turns it off.
+const QUICK_ENTRY_SHORTCUT: &str = "quickEntryShortcut";
+const DEFAULT_QUICK_ENTRY_SHORTCUT: &str = "Ctrl+Space";
+
+fn parse_shortcut(combo: &str) -> Result<Option<Shortcut>, String> {
+    if combo.is_empty() {
+        return Ok(None);
+    }
+    let keys: Vec<&str> = combo
+        .split('+')
+        .map(|k| match k {
+            "Mod" => "Super",
+            "Ctrl" => "Control",
+            k => k,
+        })
+        .collect();
+    keys.join("+")
+        .parse()
+        .map(Some)
+        .map_err(|e| format!("{combo} can't be a shortcut: {e}"))
+}
+
+fn register_quick_entry(app: &AppHandle, combo: &str) -> Result<(), String> {
+    let shortcut = parse_shortcut(combo)?;
+    let shortcuts = app.global_shortcut();
+    shortcuts.unregister_all().map_err(|e| e.to_string())?;
+    match shortcut {
+        Some(s) => shortcuts
+            .register(s)
+            .map_err(|_| format!("Another app already uses {combo}")),
+        None => Ok(()),
+    }
+}
+
+#[tauri::command]
+fn set_quick_entry_shortcut(app: AppHandle, store: State<Store>, shortcut: String) -> Result<(), String> {
+    if let Err(e) = register_quick_entry(&app, &shortcut) {
+        let previous = store.meta(QUICK_ENTRY_SHORTCUT)?;
+        let _ = register_quick_entry(&app, previous.as_deref().unwrap_or(DEFAULT_QUICK_ENTRY_SHORTCUT));
+        return Err(e);
+    }
+    store.set_meta(QUICK_ENTRY_SHORTCUT, &shortcut)
+}
+
 fn data_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
     let dir = app.path().app_data_dir()?;
     Ok(match profile() {
@@ -291,15 +335,14 @@ fn data_dir(app: &AppHandle) -> tauri::Result<PathBuf> {
 }
 
 pub fn run() {
-    let shortcut = Shortcut::new(Some(Modifiers::CONTROL), Code::Space);
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(move |app, pressed, event| {
-                    if pressed == &shortcut && event.state() == ShortcutState::Pressed {
+                .with_handler(|app, _, event| {
+                    if event.state() == ShortcutState::Pressed {
                         toggle_quick_entry(app);
                     }
                 })
@@ -308,7 +351,9 @@ pub fn run() {
         .manage(Vault::default())
         .setup(move |app| {
             let path = data_dir(app.handle())?.join("stuff.sqlite");
-            app.manage(Store::open(&path)?);
+            let store = Store::open(&path)?;
+            let shortcut = store.meta(QUICK_ENTRY_SHORTCUT)?;
+            app.manage(store);
             let themes_dir = data_dir(app.handle())?.join("themes");
             if let Err(e) = themes::prepare(&themes_dir) {
                 eprintln!("Themes folder unavailable: {e}");
@@ -319,7 +364,8 @@ pub fn run() {
             });
             app.manage(ThemesDir(themes_dir));
             watch_store(app.handle().clone());
-            if let Err(e) = app.global_shortcut().register(shortcut) {
+            let shortcut = shortcut.as_deref().unwrap_or(DEFAULT_QUICK_ENTRY_SHORTCUT);
+            if let Err(e) = register_quick_entry(app.handle(), shortcut) {
                 eprintln!("Quick Entry shortcut unavailable: {e}");
             }
             Ok(())
@@ -345,7 +391,8 @@ pub fn run() {
             folder_read,
             folder_write,
             new_window,
-            quick_entry
+            quick_entry,
+            set_quick_entry_shortcut
         ])
         .build(tauri::generate_context!())
         .expect("error while building stuff")
@@ -358,4 +405,23 @@ pub fn run() {
                 let _ = main_window(app);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_quick_entry_shortcuts_as_core_writes_them() {
+        assert_eq!(parse_shortcut("").unwrap(), None);
+        assert_eq!(
+            parse_shortcut("Ctrl+Space").unwrap(),
+            Some("Control+Space".parse().unwrap())
+        );
+        assert_eq!(
+            parse_shortcut("Mod+Alt+N").unwrap(),
+            Some("Super+Alt+KeyN".parse().unwrap())
+        );
+        assert!(parse_shortcut("Ctrl+Nope").is_err());
+    }
 }

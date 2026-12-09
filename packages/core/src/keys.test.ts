@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { combo, commandFor, shortcutLabel, startsTypeTravel } from "./keys";
+import {
+  combo,
+  comboLabel,
+  commandFor,
+  globalCombo,
+  shortcutLabel,
+  startsTypeTravel,
+} from "./keys";
 
 const key = (
   k: string,
@@ -48,5 +55,15 @@ describe("shortcuts", () => {
     expect(shortcutLabel("redo")).toBe("⇧⌘Z");
     expect(shortcutLabel("toggleSidebar")).toBe("⌃⌘S");
     expect(shortcutLabel("go:3")).toBe("⌘3");
+  });
+
+  it("records a global shortcut only with a modifier and a key that isn't one", () => {
+    expect(globalCombo(key(" ", { ctrlKey: true }, "Space"))).toBe("Ctrl+Space");
+    expect(globalCombo(key("˜", { altKey: true, metaKey: true }, "KeyN"))).toBe("Mod+Alt+N");
+    expect(globalCombo(key("Control", { ctrlKey: true }, "ControlLeft"))).toBeNull();
+    expect(globalCombo(key("N", { shiftKey: true }, "KeyN"))).toBeNull();
+    expect(globalCombo(key("n", {}, "KeyN"))).toBeNull();
+    expect(comboLabel("Ctrl+Space")).toBe("⌃Space");
+    expect(comboLabel("Mod+Alt+N")).toBe("⌥⌘N");
   });
 });

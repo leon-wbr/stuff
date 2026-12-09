@@ -83,10 +83,14 @@ const GLYPHS: Record<string, string> = {
   " ": "Space",
 };
 
-/** The first shortcut bound to `command`, as a Mac menu shows it (⌃⌥⇧⌘ order), e.g. "⇧⌘M". */
+/** The first shortcut bound to `command`, as a Mac menu shows it, e.g. "⇧⌘M". */
 export function shortcutLabel(command: Command): string | undefined {
   const keys = Object.keys(SHORTCUTS).find((k) => SHORTCUTS[k] === command);
-  if (keys === undefined) return;
+  return keys === undefined ? undefined : comboLabel(keys);
+}
+
+/** A `combo` as a Mac menu shows it, modifiers in ⌃⌥⇧⌘ order. */
+export function comboLabel(keys: string): string {
   const parts = keys === " " ? [" "] : keys.split("+");
   const key = parts.pop()!;
   const mods = ["Ctrl", "Alt", "Shift", "Mod"].filter((m) => parts.includes(m));
@@ -112,6 +116,12 @@ export function combo(e: KeyLike): string {
     .filter(Boolean)
     .join("+");
 }
+
+const MODIFIERS = ["Meta", "Control", "Alt", "Shift"];
+
+/** A `combo` fit for a global shortcut: at least one of ⌘⌃⌥, plus a key that isn't a modifier. */
+export const globalCombo = (e: KeyLike) =>
+  (e.metaKey || e.ctrlKey || e.altKey) && !MODIFIERS.includes(e.key) ? combo(e) : null;
 
 export const commandFor = (e: KeyLike): Command | undefined => SHORTCUTS[combo(e)];
 

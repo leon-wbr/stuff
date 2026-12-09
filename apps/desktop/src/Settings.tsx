@@ -1,3 +1,4 @@
+import { comboLabel, globalCombo } from "@stuff/core/keys";
 import { saveSettings } from "@stuff/core/ops";
 import { DEFAULT_THEME } from "@stuff/core/theme";
 import { Button } from "@stuff/ui/components/button";
@@ -9,7 +10,8 @@ import {
   DialogTitle,
 } from "@stuff/ui/components/dialog";
 import { Input } from "@stuff/ui/components/input";
-import { useState, type ReactNode } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { useEffect, useState, type ReactNode } from "react";
 import { Stuff, themesFolder, useChange, useWorld } from "./app.ts";
 import { useThemes } from "./themes.ts";
 import { usePanel } from "./ui.tsx";
@@ -147,6 +149,62 @@ function ThemePicker() {
   );
 }
 
+/** This Mac's Quick Entry shortcut (meta `quickEntryShortcut`, read by `lib.rs` at launch). */
+function QuickEntryShortcut() {
+  const [shortcut, setShortcut] = useState<string>();
+  const [recording, setRecording] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    void invoke<string | null>("meta_get", { key: "quickEntryShortcut" }).then((v) =>
+      setShortcut(v ?? "Ctrl+Space"),
+    );
+  }, []);
+  const save = (next: string) => {
+    setRecording(false);
+    invoke("set_quick_entry_shortcut", { shortcut: next }).then(
+      () => {
+        setShortcut(next);
+        setError("");
+      },
+      (e) => setError(String(e)),
+    );
+  };
+  if (shortcut === undefined) return null;
+  return (
+    <>
+      <div className="flex items-center gap-1.5">
+        <Button
+          size="sm"
+          variant={recording ? "default" : "secondary"}
+          aria-label="Quick Entry shortcut"
+          onClick={() => setRecording(true)}
+          onBlur={() => setRecording(false)}
+          onKeyDown={(e) => {
+            if (!recording) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.key === "Escape") return setRecording(false);
+            const next = globalCombo(e.nativeEvent);
+            if (next) save(next);
+          }}
+          className="min-w-24"
+        >
+          {recording ? "Type a shortcut…" : shortcut ? comboLabel(shortcut) : "Off"}
+        </Button>
+        {shortcut && !recording && (
+          <Button size="sm" variant="ghost" onClick={() => save("")}>
+            Turn off
+          </Button>
+        )}
+      </div>
+      <p className="text-meta text-muted-foreground">
+        Works from any app. To change it, click it and press keys with ⌘, ⌃ or ⌥.
+      </p>
+      {error && <p className="text-meta text-destructive">{error}</p>}
+    </>
+  );
+}
+
 export const useTheme = () => useWorld().settings?.theme ?? "system";
 
 export function SettingsDialog({ extra }: { extra?: ReactNode }) {
@@ -162,6 +220,9 @@ export function SettingsDialog({ extra }: { extra?: ReactNode }) {
         </DialogHeader>
         <div className="flex flex-col gap-5">
           {extra}
+          <Section title="Quick Entry">
+            <QuickEntryShortcut />
+          </Section>
           <Section title="Appearance">
             <Appearance />
             <ThemePicker />
