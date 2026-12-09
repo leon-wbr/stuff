@@ -14,12 +14,13 @@ import { BUILT_IN } from "@stuff/core/search";
 import { ContextMenu, ContextMenuTrigger } from "@stuff/ui/components/context-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@stuff/ui/components/popover";
 import { Fragment, useLayoutEffect, useState, type ReactNode } from "react";
-import { Stuff, useChange, useWorld, windowLabel } from "./app.ts";
+import { isPrimary, Stuff, useChange, useWorld, windowLabel } from "./app.ts";
 import { ProgressRing, ViewIcon } from "./icons.tsx";
 import { DRAG_TYPE } from "./ListView.tsx";
 import { TargetMenu, useCollapsed, type Target } from "./menus.tsx";
 import { usePanel } from "./ui.tsx";
 import { useSyncStatus } from "./sync.ts";
+import { UpdateButton } from "./UpdateButton.tsx";
 
 function Item({
   view,
@@ -327,6 +328,7 @@ export function Sidebar() {
             </button>
           </PopoverContent>
         </Popover>
+        {isPrimary && <UpdateButton />}
         <span
           title={sync.text}
           aria-label={`Sync: ${sync.text}`}
