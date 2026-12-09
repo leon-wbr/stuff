@@ -80,7 +80,7 @@ Implement the four members over any blob store: S3 (`key` = bucket/prefix, `push
 
 `stuff` is a Node program in `packages/cli`, bundled to one file (`dist/stuff.mjs`) and linked into `~/.local/bin` by `scripts/install-cli.sh`.
 
-**Why Node, not Rust.** Every write must go through the same core ops and HLC as the app, and the lists (Today, Upcoming, …), search and placement rules are all TypeScript in `packages/core`. A Rust CLI would have to reimplement them and would drift. Node 22.5+ has `node:sqlite` built in, so the CLI needs no native module; agents' machines nearly always have Node. The cost is a Node dependency for CLI users; the app itself doesn't need Node.
+**Why Node, not Rust.** Every write must go through the same core ops and HLC as the app, and the lists (Today, Upcoming, …), search and placement rules are all TypeScript in `packages/core`. A Rust CLI would have to reimplement them and would drift. Node 24 has `node:sqlite` built in, so the CLI needs no native module; agents' machines nearly always have Node. The cost is a Node dependency for CLI users; the app itself doesn't need Node.
 
 **Shape.** `stuff <command> [positional] [--arg value]…`. Output is JSON by default (one object per call, `{ ok: true, result }` or `{ ok: false, error }` with exit code 1); `--human` prints short text. References (`--project`, ids) take an id, an id prefix of 6+ characters, or an exact title (case-insensitive); ambiguity is an error listing the candidates.
 
@@ -108,7 +108,7 @@ The store is found the way the app finds it (`~/Library/Application Support/app.
 
 ## Decisions (overrule any of these)
 
-1. **CLI in Node, bundled, on `packages/core`**, not a Rust binary. Requires Node 22.5+.
+1. **CLI in Node, bundled, on `packages/core`**, not a Rust binary. Requires Node 24+.
 2. **Folder adapter encrypts with the stuff key (the same sealed events as Nostr), not a passphrase.** One crypto path, one key in the keychain; a passphrase mode would add key derivation and a second secret to manage. Encryption is off by default for folders.
 3. **Sync choice is per Mac** (store `meta`), default Off. Relays stay in the synced settings document.
 4. **Switching to a new remote pushes everything once**; the old remote is left as it was.

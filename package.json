@@ -22,9 +22,12 @@
     "gate": "pnpm lint && pnpm fmt:check && pnpm check-types && pnpm test && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml && pnpm build"
   },
   "devDependencies": {
-    "oxfmt": "0.79.0",
-    "oxlint": "1.94.0",
-    "turbo": "2.11.13"
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "turbo": "2.11.14"
   },
-  "packageManager": "pnpm@11.18.0"
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.26.0"
 }

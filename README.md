@@ -22,7 +22,7 @@ You need:
 
 - macOS with the Xcode Command Line Tools (`xcode-select --install`)
 - [Rust](https://rustup.rs) (stable)
-- Node.js 22.5 or newer and [pnpm](https://pnpm.io) 11 (`corepack enable` picks the version pinned in `package.json`)
+- Node.js 24 or newer (`.nvmrc`) and [pnpm](https://pnpm.io) 12 (`corepack enable` picks the version pinned in `package.json`)
 
 Then:
 
@@ -59,7 +59,7 @@ Edits merge per field, so editing a title on one Mac and the notes on another ke
 
 ## The `stuff` CLI
 
-`pnpm install-cli` builds the CLI and links it to `~/.local/bin/stuff`. It needs Node 22.5 or newer. It works on the same store as the app, safely while the app runs; the app shows CLI changes within a second and syncs them like its own.
+`pnpm install-cli` builds the CLI and links it to `~/.local/bin/stuff`. It needs Node 24 or newer. It works on the same store as the app, safely while the app runs; the app shows CLI changes within a second and syncs them like its own.
 
 Output is JSON (`{"ok":true,"result":…}`, or `{"ok":false,"error":…}` with exit code 1); add `--human` for short text. Items can be named by id, an id prefix of 6+ characters, or their exact title.
 
