@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commandOp, commands, parseArgs, runCommand } from "./commands";
+import { CommandError, commandOp, commands, parseArgs, runCommand } from "./commands";
 import { hlc } from "./hlc";
 import type { Ctx } from "./ops";
 
@@ -111,6 +111,8 @@ describe("commands", () => {
     run("add", { title: "Same" });
     expect(() => run("complete", { refs: ["same"] })).toThrow(/matches 2 items/);
     expect(() => run("add", { title: "x", tags: ["nope"] })).toThrow(/No tag "nope"/);
+    expect(failure(() => run("complete", { refs: ["same"] }))).toBe("ambiguous");
+    expect(failure(() => run("show", { ref: "nothing" }))).toBe("not-found");
   });
 
   it("searches and filters lists by tag and text", () => {
@@ -149,6 +151,9 @@ describe("commands", () => {
     expect(() => parseArgs(add, [])).toThrow(/title is required/);
     expect(() => parseArgs(add, ["x", "--colour", "red"])).toThrow(/Unknown option --colour/);
     expect(() => parseArgs(add, ["x", "--when", "soonish"])).toThrow(/--when/);
+    expect(failure(() => parseArgs(add, ["x", "--colour", "red"]))).toBe("usage");
+    const list = commands.find((c) => c.name === "list")!;
+    expect(() => parseArgs(list, ["area"])).toThrow(/^list is one of inbox, .*; or use --project/);
   });
 
   it("turns a write command into an op for shortcuts and menus", () => {
@@ -158,3 +163,11 @@ describe("commands", () => {
     expect(doc!.f.status!.v).toBe("completed");
   });
 });
+
+function failure(f: () => unknown) {
+  try {
+    f();
+  } catch (e) {
+    return e instanceof CommandError ? e.failure : "plain error";
+  }
+}

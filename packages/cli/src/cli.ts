@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { parseArgs, type ArgSpec, type CommandDef } from "@stuff/core/commands";
+import { CommandError, parseArgs, type ArgSpec, type CommandDef } from "@stuff/core/commands";
 import { dayOf } from "@stuff/core/days";
 import type { Doc } from "@stuff/core/doc";
 import { stuff } from "@stuff/core/extensions";
@@ -62,6 +62,29 @@ const GLOBAL: Record<string, ArgSpec> = {
   json: { type: "boolean", summary: "JSON output (the default)" },
 };
 
+/** The exit-code contract: each failure kind always exits with the same code. */
+export const EXIT_CODES = {
+  0: "ok",
+  1: "error",
+  2: "usage",
+  3: "not-found",
+  4: "ambiguous",
+  5: "busy",
+} as const;
+
+type Failure = (typeof EXIT_CODES)[keyof typeof EXIT_CODES];
+
+function failureOf(e: unknown): Failure {
+  if (e instanceof CommandError) return e.failure;
+  const err = e as { code?: string; message?: string };
+  if (err?.code === "ENOENT") return "not-found";
+  if (/database is (locked|busy)/i.test(err?.message ?? "")) return "busy";
+  return "error";
+}
+
+const exitCode = (failure: Failure) =>
+  Number(Object.entries(EXIT_CODES).find(([, f]) => f === failure)![0]);
+
 const describe = (c: Omit<CommandDef, "run">) => ({
   name: c.name,
   summary: c.summary,
@@ -77,7 +100,7 @@ const help = () =>
       (c) => `  ${c.name.padEnd(9)} ${c.summary}`,
     ),
     "",
-    "`stuff commands` prints every command's arguments as JSON.",
+    "`stuff commands` prints every command's arguments and the exit codes as JSON.",
   ].join("\n");
 
 /** Pulls the global options out of argv. */
@@ -115,6 +138,17 @@ function line(i: Item) {
   return `${"status" in i || i.type ? mark + " " : ""}${title}${extra.length ? `  ${extra.join(", ")}` : ""}  ${String(i.id ?? "").slice(0, 8)}`;
 }
 
+const isDate = (key: string) => /^\d{4}-\d{2}(-\d{2})?$/.test(key);
+
+const titled = (v: unknown) =>
+  v && typeof v === "object" && "title" in v ? String(v.title) : JSON.stringify(v);
+
+function value(key: string, v: unknown) {
+  if ((key === "created" || key === "stopped") && typeof v === "number") return dayOf(new Date(v));
+  if (Array.isArray(v)) return v.map((x) => (typeof x === "object" ? titled(x) : x)).join(", ");
+  return typeof v === "object" ? titled(v) : String(v);
+}
+
 /** Short text for people: one line per item, sections as headings. */
 export function human(result: unknown): string {
   if (Array.isArray(result)) return result.map((i) => line(i as Item)).join("\n");
@@ -128,7 +162,10 @@ export function human(result: unknown): string {
         r.sections
           .filter((s) => s.items.length)
           .map((s) =>
-            [...(s.title ? [`${s.title}:`] : []), ...s.items.map((i) => `  ${line(i)}`)].join("\n"),
+            [
+              ...(s.title || isDate(s.key) ? [`${s.title || s.key}:`] : []),
+              ...s.items.map((i) => `  ${line(i)}`),
+            ].join("\n"),
           )
           .join("\n") || "(empty)"
       );
@@ -140,9 +177,10 @@ export function human(result: unknown): string {
           !["id", "type", "title"].includes(k) &&
           v !== null &&
           v !== "" &&
+          v !== false &&
           !(Array.isArray(v) && !v.length),
       )
-      .map(([k, v]) => `  ${k}: ${typeof v === "object" ? JSON.stringify(v) : String(v)}`);
+      .map(([k, v]) => `  ${k}: ${value(k, v)}`);
     return [line(r), ...fields].join("\n");
   }
   return String(result);
@@ -166,13 +204,18 @@ export function run(
       return {
         out: opts.human
           ? human(all.map((c) => ({ title: `${c.name}: ${c.summary}` })))
-          : JSON.stringify({ ok: true, result: { commands: all, globals: GLOBAL } }, null, 2),
+          : JSON.stringify(
+              { ok: true, result: { commands: all, globals: GLOBAL, exitCodes: EXIT_CODES } },
+              null,
+              2,
+            ),
         code: 0,
       };
     }
     const host = hostCommands.find((c) => c.name === name);
     const cmd = stuff.commands.get(name);
-    if (!host && !cmd) throw new Error(`Unknown command "${name}"; try \`stuff commands\``);
+    if (!host && !cmd)
+      throw new CommandError(`Unknown command "${name}"; try \`stuff commands\``, "usage");
     const parsed = parseArgs({ ...(host ?? cmd)!, run: () => ({}) }, args);
     const store = openStore(opts.db ?? env.STUFF_DB ?? defaultDb(env));
     try {
@@ -206,6 +249,10 @@ export function run(
     }
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
-    return { out: opts.human ? `stuff: ${error}` : JSON.stringify({ ok: false, error }), code: 1 };
+    const failure = failureOf(e);
+    return {
+      out: opts.human ? `stuff: ${error}` : JSON.stringify({ ok: false, error, code: failure }),
+      code: exitCode(failure),
+    };
   }
 }

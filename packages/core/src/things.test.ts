@@ -180,11 +180,12 @@ const titles = (id: ListId) => {
 };
 
 describe("Things dates", () => {
-  it("decodes packed day integers", () => {
+  it("decodes packed day integers, without the year-4001 placeholder", () => {
     expect(decodeDay(pack("2026-11-23"))).toBe("2026-11-23");
     expect(decodeDay(132722176)).toBe("2025-02-28");
     expect(decodeDay(null)).toBeNull();
     expect(decodeDay(0)).toBeNull();
+    expect(decodeDay(pack("4001-01-01"))).toBeNull();
   });
 
   it("decodes packed reminder times", () => {
