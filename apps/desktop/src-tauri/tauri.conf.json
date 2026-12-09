@@ -52,5 +52,11 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJGQ0IxQzI2RDRGRTAyRTcKUldUbkF2N1VKaHpMTDNTZ0RIM1ZJOHl1MmQ4cnJhbnNNTktqN1J5blQ5ZXJkcnRXdnRwRmV3ZkUK",
+      "endpoints": ["https://github.com/leon-wbr/stuff/releases/latest/download/latest.json"]
+    }
   }
 }

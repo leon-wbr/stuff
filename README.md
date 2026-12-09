@@ -98,6 +98,8 @@ pnpm design   # design playground: the real UI with live theme controls, as one 
 
 Issues and pull requests are welcome. Run `pnpm gate` before opening one; lint and format are oxlint and oxfmt (`pnpm lint`, `pnpm fmt`).
 
+**Releases and updates.** The app checks the latest GitHub release's `latest.json` at launch and every six hours, and shows an Update button in the sidebar when there is a newer version. To release, bump `version` in `apps/desktop/src-tauri/tauri.conf.json` and push a `release/<version>` branch: the Release workflow builds a universal `stuff.app`, signs the update with the `TAURI_SIGNING_PRIVATE_KEY` secret and publishes the `v<version>` release.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

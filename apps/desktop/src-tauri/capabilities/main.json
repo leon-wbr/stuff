@@ -16,6 +16,8 @@
     "dialog:allow-save",
     "notification:default",
     "opener:allow-reveal-item-in-dir",
+    "process:allow-restart",
+    "updater:default",
     "allow-key-status",
     "allow-generate-key",
     "allow-import-key",
