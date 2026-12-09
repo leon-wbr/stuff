@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the `stuff` CLI and links it into ~/.local/bin. Needs Node 22.5 or newer (node:sqlite).
+# Builds the `stuff` CLI and links it into ~/.local/bin. Needs Node 24 or newer (node:sqlite).
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)

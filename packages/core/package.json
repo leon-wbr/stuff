@@ -17,7 +17,7 @@
     "xstate": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "26.6.6",
+    "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

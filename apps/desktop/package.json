@@ -13,8 +13,8 @@
     "@phosphor-icons/react": "catalog:",
     "@stuff/core": "workspace:*",
     "@stuff/ui": "workspace:*",
-    "@tauri-apps/api": "2.12.5",
-    "@tauri-apps/plugin-dialog": "2.8.4",
+    "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/plugin-dialog": "2.9.0",
     "@tauri-apps/plugin-global-shortcut": "2.4.1",
     "@tauri-apps/plugin-notification": "2.8.1",
     "@tauri-apps/plugin-opener": "2.7.3",
@@ -28,10 +28,10 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "catalog:",
-    "@tauri-apps/cli": "2.12.6",
+    "@tauri-apps/cli": "2.13.0",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "@vitejs/plugin-react": "6.3.0",
+    "@vitejs/plugin-react": "6.3.1",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
