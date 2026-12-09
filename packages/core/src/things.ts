@@ -19,11 +19,12 @@ const num = (x: unknown) => (typeof x === "number" ? x : null);
 const str = (x: unknown) => (typeof x === "string" && x ? x : null);
 const two = (n: number) => String(n).padStart(2, "0");
 
-/** Things packs days as `year << 16 | month << 12 | day << 7`. */
+/** Things packs days as `year << 16 | month << 12 | day << 7`; it writes 4001-01-01 for "no date". */
 export function decodeDay(packed: unknown): Day | null {
   const v = num(packed);
   if (!v) return null;
   const y = v >> 16;
+  if (y >= 4000) return null;
   const m = (v >> 12) & 0xf;
   const d = (v >> 7) & 0x1f;
   return y && m && d ? `${y}-${two(m)}-${two(d)}` : null;

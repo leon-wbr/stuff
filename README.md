@@ -61,7 +61,7 @@ Edits merge per field, so editing a title on one Mac and the notes on another ke
 
 `pnpm install-cli` builds the CLI and links it to `~/.local/bin/stuff`. It needs Node 24 or newer. It works on the same store as the app, safely while the app runs; the app shows CLI changes within a second and syncs them like its own.
 
-Output is JSON (`{"ok":true,"result":…}`, or `{"ok":false,"error":…}` with exit code 1); add `--human` for short text. Items can be named by id, an id prefix of 6+ characters, or their exact title.
+Output is JSON (`{"ok":true,"result":…}`, or `{"ok":false,"error":…,"code":…}`); add `--human` for short text. Exit codes are stable: 0 ok, 1 unexpected error, 2 usage, 3 not found, 4 ambiguous reference, 5 store busy. Items can be named by id, an id prefix of 6+ characters, or their exact title.
 
 ```sh
 stuff commands                      # every command and its arguments, as JSON

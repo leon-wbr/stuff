@@ -60,10 +60,35 @@ describe("stuff CLI", () => {
       /^This Evening:\n {2}○ Water the plants {2}when 2026-11-23 evening {2}\w{8}$/,
     );
     expect(stuffCli("show", "nothing")).toEqual({
-      code: 1,
-      out: { ok: false, error: 'Nothing matches "nothing"' },
+      code: 3,
+      out: { ok: false, error: 'Nothing matches "nothing"', code: "not-found" },
     });
-    expect(stuffCli("frobnicate").out.error).toMatch(/Unknown command/);
+  });
+
+  it("exits with a code per kind of failure", () => {
+    stuffCli("add", "Same");
+    stuffCli("add", "Same");
+    const fails = (...argv: string[]) => {
+      const { code, out } = stuffCli(...argv);
+      return [code, out.code];
+    };
+    expect(fails("frobnicate")).toEqual([2, "usage"]);
+    expect(fails("add")).toEqual([2, "usage"]);
+    expect(fails("list", "area", "Freelance")).toEqual([2, "usage"]);
+    expect(fails("show", "nothing")).toEqual([3, "not-found"]);
+    expect(fails("import", join(dir, "missing.json"))).toEqual([3, "not-found"]);
+    expect(fails("complete", "same")).toEqual([4, "ambiguous"]);
+    expect(stuffCli("commands").out.result.exitCodes).toMatchObject({ 0: "ok", 2: "usage" });
+  });
+
+  it("prints dates, references and Upcoming's days readably with --human", () => {
+    const { id } = stuffCli("add", "Kitchen", "--type", "project").out.result;
+    stuffCli("add", "Paint", "--when", "2026-11-25", "--project", id);
+    expect(stuffCli("list", "upcoming", "--human").out).toMatch(/^2026-11-25:\n {2}○ Paint/);
+    const shown = stuffCli("show", "Paint", "--human").out;
+    expect(shown).toContain("  project: Kitchen\n");
+    expect(shown).toMatch(/^ {2}created: 2026-11-23$/m);
+    expect(shown).not.toMatch(/: false|"id"/);
   });
 
   it("lists every command with its arguments", () => {

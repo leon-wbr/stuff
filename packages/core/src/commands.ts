@@ -37,9 +37,24 @@ export interface ArgSpec {
   /** Taken from the bare words on the command line (all of them for `refs`). */
   positional?: boolean;
   values?: readonly string[];
+  /** Appended to the error when the value isn't one of `values`. */
+  otherwise?: string;
 }
 
 export type Args = Record<string, unknown>;
+
+/** Why a command failed, so the CLI can exit with a code per kind. */
+export type Failure = "usage" | "not-found" | "ambiguous";
+
+export class CommandError extends Error {
+  failure: Failure;
+  constructor(message: string, failure: Failure) {
+    super(message);
+    this.failure = failure;
+  }
+}
+
+const usage = (message: string) => new CommandError(message, "usage");
 
 /** A named edit or query. Write commands return the documents they changed, like an `Op`. */
 export interface CommandDef {
@@ -71,10 +86,11 @@ export function parseArgs(cmd: CommandDef, argv: string[]): Args {
   const entries = Object.entries(cmd.args);
   const positional = entries.find(([, s]) => s.positional);
   const put = (name: string, spec: ArgSpec, value: string) => {
+    const flag = spec.positional ? name : `--${name}`;
     if (spec.values && !spec.values.includes(value))
-      throw new Error(`--${name} is one of ${spec.values.join(", ")}`);
+      throw usage(`${flag} is one of ${spec.values.join(", ")}${spec.otherwise ?? ""}`);
     if (valid[spec.type] && !valid[spec.type]!(value))
-      throw new Error(`--${name} takes ${hint[spec.type] ?? "a number"}, not "${value}"`);
+      throw usage(`${flag} takes ${hint[spec.type] ?? "a number"}, not "${value}"`);
     if (spec.type === "number") out[name] = Number(value);
     else if (spec.type === "list")
       out[name] = [...((out[name] as string[]) ?? []), ...value.split(",").map((s) => s.trim())];
@@ -86,22 +102,22 @@ export function parseArgs(cmd: CommandDef, argv: string[]): Args {
     const word = argv[i]!;
     if (!word.startsWith("--")) {
       if (!positional || (positional[1].type !== "refs" && positional[0] in out))
-        throw new Error(`Unexpected "${word}"`);
+        throw usage(`Unexpected "${word}"`);
       put(positional[0], positional[1], word);
       continue;
     }
     const [name, inline] = word.slice(2).split(/=(.*)/s) as [string, string | undefined];
     const spec = cmd.args[name];
-    if (!spec) throw new Error(`Unknown option --${name} for ${cmd.name}`);
+    if (!spec) throw usage(`Unknown option --${name} for ${cmd.name}`);
     if (spec.type === "boolean") out[name] = inline === undefined ? true : inline !== "false";
     else {
       const value = inline ?? argv[++i];
-      if (value === undefined) throw new Error(`--${name} needs a value`);
+      if (value === undefined) throw usage(`--${name} needs a value`);
       put(name, spec, value);
     }
   }
   for (const [name, spec] of entries)
-    if (spec.required && !(name in out)) throw new Error(`${name} is required`);
+    if (spec.required && !(name in out)) throw usage(`${name} is required`);
   return out;
 }
 
@@ -124,10 +140,14 @@ export function resolve(w: World, ref: string, types?: readonly Type[]): Item {
   if (!hits.length) hits = candidates.filter((i) => "title" in i && fold(i.title) === fold(ref));
   if (hits.length === 1) return hits[0]!;
   if (hits.length > 1)
-    throw new Error(
+    throw new CommandError(
       `"${ref}" matches ${hits.length} items: ${hits.map((i) => `${i.id} (${"title" in i ? i.title : i.type})`).join(", ")}`,
+      "ambiguous",
     );
-  throw new Error(types?.length === 1 ? `No ${types[0]} "${ref}"` : `Nothing matches "${ref}"`);
+  throw new CommandError(
+    types?.length === 1 ? `No ${types[0]} "${ref}"` : `Nothing matches "${ref}"`,
+    "not-found",
+  );
 }
 
 const TASK = ["todo", "project"] as const;
@@ -279,6 +299,7 @@ export const commands: CommandDef[] = [
         summary: "which list",
         positional: true,
         values: [...LISTS, "projects", "areas", "tags"],
+        otherwise: "; or use --project, --area or --tag with a name",
       },
       project: { type: "ref", summary: "a project's to-dos" },
       area: { type: "ref", summary: "an area's projects and to-dos" },
@@ -355,7 +376,7 @@ export const commands: CommandDef[] = [
         return { docs, result: changed(ctx, docs)[0] };
       }
       if (type === "heading") {
-        if (!args.project) throw new Error("A heading needs --project");
+        if (!args.project) throw usage("A heading needs --project");
         const project = resolve(w, args.project as string, ["project"]).id;
         const docs = add("heading", { title: args.title, project })(ctx);
         return { docs, result: changed(ctx, docs)[0] };
@@ -456,7 +477,7 @@ export const commands: CommandDef[] = [
 
 export const commandNamed = (name: string) => {
   const cmd = commands.find((c) => c.name === name);
-  if (!cmd) throw new Error(`Unknown command "${name}"`);
+  if (!cmd) throw usage(`Unknown command "${name}"`);
   return cmd;
 };
 
