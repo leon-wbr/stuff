@@ -1,16 +1,18 @@
-import { addDays } from "./days";
+import { addDays, toDate } from "./days";
 import { materialize, type Doc } from "./doc";
-import type {
-  Area,
-  ChecklistItem,
-  Day,
-  Heading,
-  Id,
-  Item,
-  Project,
-  Settings,
-  Tag,
-  Todo,
+import {
+  DEFAULTS,
+  type Area,
+  type ChecklistItem,
+  type Day,
+  type Fields,
+  type Heading,
+  type Id,
+  type Item,
+  type Project,
+  type Settings,
+  type Tag,
+  type Todo,
 } from "./model";
 
 export interface World {
@@ -22,8 +24,10 @@ export interface World {
   tags: Tag[];
   checklist: ChecklistItem[];
   settings?: Settings;
-  /** Items finished at or after this time (ms) stay in their lists until the day is over, like in Things. */
+  /** Items finished at or after this time (ms) stay in their lists; see `doneSince`. */
   keepDoneSince?: number;
+  /** Items just finished in this window, which stay in their lists a moment longer. */
+  lingering?: ReadonlySet<Id>;
 }
 
 export type Task = Todo | Project;
@@ -77,6 +81,20 @@ export function worldOf(items: Iterable<Item>): World {
 export const world = (docs: Iterable<Doc>) =>
   worldOf([...docs].filter((d) => !d.deleted).map((d) => materialize(d)));
 
+/** The `keepDoneSince` that the "Move completed items to Logbook" setting asks for. */
+export function doneSince(today: Day, settings: Fields<Settings> = DEFAULTS.settings) {
+  if (settings.logbook === "immediately") return Infinity;
+  if (settings.logbook === "manually") return settings.loggedBefore;
+  return Math.max(toDate(today).getTime(), settings.loggedBefore);
+}
+
+/** The world as the app and the CLI show it on `today`. */
+export function worldOn(docs: Iterable<Doc>, today: Day): World {
+  const w = world(docs);
+  w.keepDoneSince = doneSince(today, w.settings);
+  return w;
+}
+
 const get = <T extends Item>(w: World, id: Id | null, type: T["type"]) => {
   const item = id ? w.byId.get(id) : undefined;
   return item?.type === type ? (item as T) : undefined;
@@ -84,15 +102,21 @@ const get = <T extends Item>(w: World, id: Id | null, type: T["type"]) => {
 
 const isTemplate = (t: Task) => t.type === "todo" && t.repeat !== null;
 
-/** Open, not trashed, not a repeating template, and inside an open, active project if any. */
+/** Finished, and no longer kept in its lists. */
+export const logged = (w: World, t: Task) =>
+  t.status !== "open" &&
+  !w.lingering?.has(t.id) &&
+  !(w.keepDoneSince !== undefined && (t.stopped ?? 0) >= w.keepDoneSince);
+
+/** Not logged, not trashed, not a repeating template, and inside an open, active project if any. */
 export function active(w: World, t: Task) {
-  const logged =
-    t.status !== "open" && !(w.keepDoneSince !== undefined && (t.stopped ?? 0) >= w.keepDoneSince);
-  if (logged || t.trashed || isTemplate(t)) return false;
+  if (logged(w, t) || t.trashed || isTemplate(t)) return false;
   if (get<Area>(w, t.area, "area")?.trashed) return false;
   if (t.type === "project" || !t.project) return true;
   const p = get<Project>(w, t.project, "project");
-  return !p || (p.status === "open" && !p.trashed && p.start !== "someday");
+  if (!p) return true;
+  const open = p.status === "open" || w.lingering?.has(p.id);
+  return open && !p.trashed && p.start !== "someday";
 }
 
 const tasks = (w: World): Task[] => [...w.todos, ...w.projects];
@@ -125,7 +149,7 @@ function upcoming(w: World, day: Day): Section[] {
   const items = tasks(w)
     .filter((t) => {
       const date = dateOf(t);
-      if (!date || date <= day || t.trashed || t.status !== "open") return false;
+      if (!date || date <= day || t.trashed || logged(w, t)) return false;
       return isTemplate(t) || active(w, t);
     })
     .sort((a, b) => (dateOf(a)! < dateOf(b)! ? -1 : dateOf(a)! > dateOf(b)! ? 1 : byIndex(a, b)));
@@ -161,15 +185,34 @@ function grouped(w: World, items: Task[]): Section[] {
   return sections;
 }
 
+const newestFirst = (a: Task, b: Task) => (b.stopped ?? 0) - (a.stopped ?? 0);
+
 const logbook = (w: World): Section[] => {
   const items = tasks(w)
     .filter((t) => t.status !== "open" && !t.trashed && !isTemplate(t))
     .filter(
       (t) => t.type === "project" || get<Project>(w, t.project, "project")?.status !== t.status,
     )
-    .sort((a, b) => (b.stopped ?? 0) - (a.stopped ?? 0));
+    .sort(newestFirst);
   return items.length ? [{ key: "logbook", items }] : [];
 };
+
+/** The finished items of a project or area that its list no longer shows, newest first. */
+export const loggedIn = (w: World, id: Id) =>
+  tasks(w)
+    .filter((t) => t.area === id || (t.type === "todo" && t.project === id))
+    .filter((t) => t.status !== "open" && !t.trashed && !isTemplate(t) && !active(w, t))
+    .sort(newestFirst);
+
+/** The selection once `leaving` rows are gone: what's left of it, or the row next to the last one. */
+export function selectionAfter(order: Id[], selection: Id[], leaving: ReadonlySet<Id>): Id[] {
+  const stays = (id: Id) => !leaving.has(id);
+  const rest = selection.filter(stays);
+  if (rest.length) return rest;
+  const at = order.indexOf(selection.at(-1) ?? "");
+  const next = order.slice(at + 1).find(stays) ?? order.slice(0, Math.max(at, 0)).findLast(stays);
+  return next ? [next] : [];
+}
 
 function project(w: World, id: Id): Section[] {
   const todos = w.todos.filter((t) => t.project === id && active(w, t));

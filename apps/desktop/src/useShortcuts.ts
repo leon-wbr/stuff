@@ -1,13 +1,14 @@
 import { duplicate } from "@stuff/core/actions";
 import { commandFor, startsTypeTravel, type Command } from "@stuff/core/keys";
 import { commandOp } from "@stuff/core/commands";
+import { selectionAfter, type Task } from "@stuff/core/lists";
 import type { Id } from "@stuff/core/model";
-import { add, dropAt, reorder, type Where } from "@stuff/core/ops";
+import { add, dropAt, logCompleted, reorder, type Where } from "@stuff/core/ops";
 import { BUILT_IN } from "@stuff/core/search";
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useRef } from "react";
 import { Stuff, useChange, useWorld } from "./app.ts";
-import { sectionsFor, whereFor } from "./ListView.tsx";
+import { LOGGED, sectionsFor, whereFor } from "./ListView.tsx";
 import { usePanel } from "./ui.tsx";
 
 const typing = (el: EventTarget | null) =>
@@ -26,8 +27,8 @@ export function useCommands() {
   return useCallback(
     (command: Command, target?: Id[]) => {
       const w = state.current;
-      const { view, today, selection, editing } = actor.getSnapshot().context;
-      const sections = sectionsFor(w, view, today);
+      const { view, today, selection, editing, showLogged } = actor.getSnapshot().context;
+      const sections = sectionsFor(w, view, today, showLogged);
       const order = sections.flatMap((s) => s.items.map((t) => t.id));
       const ids = (target ?? selection).filter((id) => w.byId.has(id));
       const sectionOf = (id?: string) => sections.find((s) => s.items.some((t) => t.id === id));
@@ -51,7 +52,7 @@ export function useCommands() {
       };
       const move = (dir: 1 | -1) => {
         const section = sectionOf(ids[0]);
-        if (!section) return;
+        if (!section || section.key === LOGGED) return;
         const sectionOrder = section.items.map((t) => t.id);
         const at = sectionOrder.indexOf(ids[0]!);
         const to =
@@ -107,6 +108,11 @@ export function useCommands() {
         undo: () => actor.send({ type: "undo" }),
         redo: () => actor.send({ type: "redo" }),
         toggleSidebar,
+        logCompleted: () => {
+          const done = order.filter((id) => (w.byId.get(id) as Task).status !== "open");
+          change(logCompleted);
+          actor.send({ type: "select", ids: selectionAfter(order, selection, new Set(done)) });
+        },
       };
       const handler = command.startsWith("go:")
         ? () => {

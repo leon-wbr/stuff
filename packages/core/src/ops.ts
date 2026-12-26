@@ -1,8 +1,9 @@
 import { generateKeyBetween } from "fractional-indexing";
 import { create, materialize, remove, update, type Doc, type Patch } from "./doc";
 import type { Clock } from "./hlc";
-import { list, world, type ListId, type Task, type World } from "./lists";
+import { doneSince, list, world, type ListId, type Task, type World } from "./lists";
 import {
+  DEFAULTS,
   SETTINGS_ID,
   type Day,
   type Id,
@@ -222,5 +223,24 @@ export const saveSettings =
       doc ? update(doc, patch, ctx.clock) : create("settings", SETTINGS_ID, patch, ctx.clock),
     ];
   };
+
+export const settingsIn = (docs: Map<Id, Doc>) => {
+  const doc = docs.get(SETTINGS_ID);
+  return doc ? materialize<Settings>(doc) : DEFAULTS.settings;
+};
+
+/** Changes when finished items move to the Logbook; the ones already there stay there. */
+export const logItems =
+  (logbook: Settings["logbook"]): Op =>
+  (ctx) => {
+    const loggedBefore = Math.min(doneSince(ctx.today, settingsIn(ctx.docs)), ctx.now + 1);
+    return saveSettings({ logbook, loggedBefore })(ctx);
+  };
+
+/** "Log Completed": moves every finished item to the Logbook now. */
+export const logCompleted: Op = (ctx) =>
+  settingsIn(ctx.docs).logbook === "immediately"
+    ? []
+    : saveSettings({ loggedBefore: ctx.now + 1 })(ctx);
 
 export const sectionsOf = (ctx: Ctx, id: ListId) => list(world(ctx.docs.values()), id, ctx.today);

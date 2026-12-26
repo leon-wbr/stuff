@@ -1,5 +1,5 @@
-import { comboLabel, globalCombo } from "@stuff/core/keys";
-import { saveSettings } from "@stuff/core/ops";
+import { comboLabel, globalCombo, shortcutLabel } from "@stuff/core/keys";
+import { logItems, saveSettings } from "@stuff/core/ops";
 import { DEFAULT_THEME } from "@stuff/core/theme";
 import { Button } from "@stuff/ui/components/button";
 import {
@@ -72,27 +72,62 @@ export function KeySetup() {
   );
 }
 
-const THEMES = ["system", "light", "dark"] as const;
-
-function Appearance() {
-  const w = useWorld();
-  const change = useChange();
-  const theme = w.settings?.theme ?? "system";
+function Choice<T extends string>(props: {
+  label: string;
+  values: readonly T[];
+  value: T;
+  onChange(value: T): void;
+}) {
   return (
-    <div className="flex gap-1.5" role="radiogroup" aria-label="Appearance">
-      {THEMES.map((t) => (
+    <div className="flex gap-1.5" role="radiogroup" aria-label={props.label}>
+      {props.values.map((v) => (
         <Button
-          key={t}
+          key={v}
           size="sm"
           role="radio"
-          aria-checked={theme === t}
-          variant={theme === t ? "default" : "secondary"}
-          onClick={() => change(saveSettings({ theme: t }))}
+          aria-checked={props.value === v}
+          variant={props.value === v ? "default" : "secondary"}
+          onClick={() => props.onChange(v)}
         >
-          {t[0]!.toUpperCase() + t.slice(1)}
+          {v[0]!.toUpperCase() + v.slice(1)}
         </Button>
       ))}
     </div>
+  );
+}
+
+function Appearance() {
+  const change = useChange();
+  return (
+    <Choice
+      label="Appearance"
+      values={["system", "light", "dark"]}
+      value={useTheme()}
+      onChange={(theme) => change(saveSettings({ theme }))}
+    />
+  );
+}
+
+const LOG_COMPLETED = `you choose Log Completed (${shortcutLabel("logCompleted")})`;
+const LOGBOOK = {
+  immediately: "A ticked item fades out after a moment. Click it again before that to keep it.",
+  daily: `Finished items stay in their lists until midnight, or until ${LOG_COMPLETED}.`,
+  manually: `Finished items stay in their lists until ${LOG_COMPLETED}.`,
+};
+
+function LogbookSetting() {
+  const change = useChange();
+  const value = useWorld().settings?.logbook ?? "immediately";
+  return (
+    <>
+      <Choice
+        label="Move completed items to Logbook"
+        values={["immediately", "daily", "manually"]}
+        value={value}
+        onChange={(v) => change(logItems(v))}
+      />
+      <p className="text-meta text-muted-foreground">{LOGBOOK[value]}</p>
+    </>
   );
 }
 
@@ -215,13 +250,16 @@ export function SettingsDialog({ extra }: { extra?: ReactNode }) {
         <DialogHeader>
           <DialogTitle>Settings</DialogTitle>
           <DialogDescription className="sr-only">
-            Sync, import, backup and appearance
+            Sync, import, backup, Logbook and appearance
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-5">
           {extra}
           <Section title="Quick Entry">
             <QuickEntryShortcut />
+          </Section>
+          <Section title="Move completed items to Logbook">
+            <LogbookSetting />
           </Section>
           <Section title="Appearance">
             <Appearance />

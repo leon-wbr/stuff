@@ -28,6 +28,7 @@ describe("reminders", () => {
       todo({ title: "later", when: "2026-11-23", reminder: "11:00" }),
       todo({ title: "done", when: "2026-11-23", reminder: "09:15", status: "completed" }),
     ]);
+    w.keepDoneSince = 0;
     expect(
       dueReminders(w, at("2026-11-23T09:00:00"), at("2026-11-23T10:00:00")).map((t) => t.title),
     ).toEqual(["due"]);

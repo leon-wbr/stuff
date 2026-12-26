@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { update } from "./doc";
 import { hlc } from "./hlc";
 import { world } from "./lists";
-import { add, moveTo, set, setStatus, trash, type Ctx, type Op } from "./ops";
+import { add, moveTo, saveSettings, set, setStatus, trash, type Ctx, type Op } from "./ops";
 import { record, revert } from "./undo";
 
 const setup = () => {
@@ -49,6 +49,15 @@ describe("undo", () => {
     const { run, get } = setup();
     run(revert(run(add("todo", { title: "a" }, "inbox"))));
     expect(get("id1")).toBeUndefined();
+  });
+
+  it("undoes the first settings change without deleting the settings", () => {
+    const { ctx, run } = setup();
+    const settings = () => world(ctx.docs.values()).settings;
+    run(revert(run(saveSettings({ theme: "dark" }))));
+    expect(settings()).toMatchObject({ theme: "system" });
+    run(saveSettings({ theme: "light" }));
+    expect(settings()).toMatchObject({ theme: "light" });
   });
 
   it("redoes by reverting the undo", () => {

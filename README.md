@@ -40,7 +40,8 @@ Optional: `scripts/local-signing-identity.sh` creates a self-signed "Stuff Local
 ## Using it
 
 - **Quick Entry**: Ctrl+Space from anywhere; change or turn off the shortcut in Settings → Quick Entry. ⌘↩ saves.
-- **Keyboard**: ⌘N new to-do, Space new to-do below, ⌥⌘N new project, ⇧⌘N new heading, ⌘K complete, ⌥⌘K cancel, ⌘T Today, ⌘E This Evening, ⌘R Anytime, ⌘O Someday, ⌘S When, ⇧⌘D deadline, ⇧⌘M move, ⇧⌘T tags, ⇧⌘C checklist, ⇧⌘R repeat, ⌘D duplicate, ⌘Z undo, ⇧⌘Z redo, ⌃⌘S hide the sidebar, ⌘F Quick Find, ⌘1–⌘7 lists, ⌃⌘N new window. Start typing anywhere to jump to a list or to-do.
+- **Keyboard**: ⌘N new to-do, Space new to-do below, ⌥⌘N new project, ⇧⌘N new heading, ⌘K complete, ⌥⌘K cancel, ⌘T Today, ⌘E This Evening, ⌘R Anytime, ⌘O Someday, ⌘S When, ⇧⌘D deadline, ⇧⌘M move, ⇧⌘T tags, ⇧⌘C checklist, ⇧⌘R repeat, ⌘D duplicate, ⌘Z undo, ⇧⌘Z redo, ⇧⌘Y Log Completed, ⌃⌘S hide the sidebar, ⌘F Quick Find, ⌘1–⌘7 lists, ⌃⌘N new window. Start typing anywhere to jump to a list or to-do.
+- **Logbook**: a to-do you tick stays for a moment, so you can click it again if you didn't mean it, then fades into the Logbook. Settings → Move completed items to Logbook can keep finished items in their lists until midnight (Daily) or until you choose Log Completed (Manually). "Show logged items" at the bottom of a project or area lists what's finished there.
 - **Right-click** anything (to-dos, a selection, projects, areas, headings, sidebar lists) for its actions; each shows its shortcut.
 - **Drag** to-dos to reorder them or onto a list in the sidebar to move them; drag the + button to put a new to-do exactly where you want it.
 - **Coming from Things 3**: Settings → Import from Things reads a `main.sqlite` from a Things backup, read-only. Share ▸ Copy Things Link copies selected to-dos or a whole project as a Things URL to paste into Things.
