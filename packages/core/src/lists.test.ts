@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { areaProjects, childTags, list, progress, withTag, worldOf } from "./lists";
+import {
+  areaProjects,
+  childTags,
+  doneSince,
+  list,
+  loggedIn,
+  progress,
+  selectionAfter,
+  withTag,
+  worldOf,
+} from "./lists";
 import { DEFAULTS, type Item } from "./model";
 
 const TODAY = "2026-11-23";
@@ -121,6 +131,54 @@ describe("lists", () => {
     ]);
     w.keepDoneSince = 1000;
     expect(titles(list(w, "inbox", TODAY))).toEqual([["just done", "open"]]);
+  });
+
+  it("logs finished items at once, at midnight or when told to", () => {
+    const midnight = new Date(2026, 10, 23).getTime();
+    const since = (logbook: "immediately" | "daily" | "manually", loggedBefore: number) =>
+      doneSince(TODAY, { ...DEFAULTS.settings, logbook, loggedBefore });
+    expect(doneSince(TODAY)).toBe(Infinity);
+    expect(since("immediately", 5)).toBe(Infinity);
+    expect(since("daily", 5)).toBe(midnight);
+    expect(since("daily", midnight + 5)).toBe(midnight + 5);
+    expect(since("manually", 5)).toBe(5);
+  });
+
+  it("keeps lingering items where they were, in every list, with a finished project's to-dos", () => {
+    const done = { status: "completed", stopped: 1, start: "anytime" } as const;
+    const w = worldOf([
+      project({ id: "P", title: "Kitchen", ...done }),
+      todo({ id: "a", title: "in project", project: "P", ...done }),
+      todo({ id: "b", title: "later", when: "2026-11-24", ...done }),
+    ]);
+    const shown = () => (["anytime", "upcoming"] as const).map((l) => titles(list(w, l, TODAY)));
+    expect(shown()).toEqual([[], []]);
+    w.lingering = new Set(["P", "a", "b"]);
+    expect(shown()).toEqual([[["Kitchen"], ["in project"]], [["later"]]]);
+  });
+
+  it("a project's or area's logged items are the finished ones it no longer shows, newest first", () => {
+    const w = worldOf([
+      project({ id: "P", title: "Kitchen", area: "A" }),
+      project({ title: "Bathroom", area: "A", status: "completed", stopped: 5 }),
+      todo({ title: "open", project: "P" }),
+      todo({ title: "old", project: "P", status: "completed", stopped: 1 }),
+      todo({ title: "new", project: "P", status: "canceled", stopped: 2 }),
+      todo({ title: "just now", project: "P", status: "completed", stopped: 9 }),
+      todo({ title: "binned", project: "P", status: "completed", stopped: 3, trashed: true }),
+      todo({ title: "elsewhere", status: "completed", stopped: 4 }),
+    ]);
+    w.keepDoneSince = 9;
+    expect(loggedIn(w, "P").map((t) => t.title)).toEqual(["new", "old"]);
+    expect(loggedIn(w, "A").map((t) => t.title)).toEqual(["Bathroom"]);
+  });
+
+  it("moves the selection off leaving rows, to the next row or else the previous one", () => {
+    const order = ["a", "b", "c", "d"];
+    expect(selectionAfter(order, ["b"], new Set(["b", "c"]))).toEqual(["d"]);
+    expect(selectionAfter(order, ["d"], new Set(["d"]))).toEqual(["c"]);
+    expect(selectionAfter(order, ["a", "b"], new Set(["b"]))).toEqual(["a"]);
+    expect(selectionAfter(["a"], ["a"], new Set(["a"]))).toEqual([]);
   });
 
   it("filters by a tag and its child tags", () => {

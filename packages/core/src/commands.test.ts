@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CommandError, commandOp, commands, parseArgs, runCommand } from "./commands";
 import { hlc } from "./hlc";
-import type { Ctx } from "./ops";
+import { logCompleted, logItems, type Ctx, type Op } from "./ops";
 
 const TODAY = "2026-11-23";
 
@@ -92,6 +92,43 @@ describe("commands", () => {
     expect(titles(run("list", { list: "trash" }))).toEqual(["Water plants"]);
     run("delete", { refs: [a.id], permanent: true });
     expect(() => run("show", { ref: a.id })).toThrow(/Nothing matches/);
+  });
+
+  it("moves finished items to the Logbook as the setting says", () => {
+    const { ctx, run } = setup();
+    const at = (day: number, hour: number) => {
+      ctx.now = new Date(2026, 10, day, hour).getTime();
+      ctx.today = `2026-11-${day}`;
+    };
+    const edit = (op: Op) => {
+      for (const d of op(ctx)) ctx.docs.set(d.id, d);
+    };
+    const inbox = () => titles(run("list", { list: "inbox" }));
+    at(23, 10);
+    for (const title of ["a", "b", "c"]) run("add", { title });
+    run("complete", { refs: ["a"] });
+    expect(inbox()).toEqual(["b", "c"]);
+
+    edit(logItems("daily"));
+    expect(inbox()).toEqual(["b", "c"]);
+    at(23, 11);
+    run("complete", { refs: ["b"] });
+    expect(inbox()).toEqual(["b", "c"]);
+    at(24, 9);
+    expect(inbox()).toEqual(["c"]);
+
+    edit(logItems("manually"));
+    expect(inbox()).toEqual(["c"]);
+    run("cancel", { refs: ["c"] });
+    at(27, 9);
+    expect(inbox()).toEqual(["c"]);
+    edit(logCompleted);
+    expect(inbox()).toEqual([]);
+    run("reopen", { refs: ["c"] });
+    expect(inbox()).toEqual(["c"]);
+
+    edit(logItems("immediately"));
+    expect(logCompleted(ctx)).toEqual([]);
   });
 
   it("edits fields and clears a deadline", () => {

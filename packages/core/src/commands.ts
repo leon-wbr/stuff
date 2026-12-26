@@ -1,6 +1,14 @@
-import { addDays, isDay, toDate } from "./days";
+import { addDays, isDay } from "./days";
 import type { Doc } from "./doc";
-import { checklistOf, list, withTag, world, type ListId, type Section, type World } from "./lists";
+import {
+  checklistOf,
+  list,
+  withTag,
+  worldOn,
+  type ListId,
+  type Section,
+  type World,
+} from "./lists";
 import type { Id, Item, Type } from "./model";
 import {
   add,
@@ -123,11 +131,7 @@ export function parseArgs(cmd: CommandDef, argv: string[]): Args {
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
-const worldAt = (ctx: Ctx) => {
-  const w = world(ctx.docs.values());
-  w.keepDoneSince = toDate(ctx.today).getTime();
-  return w;
-};
+const worldAt = (ctx: Ctx) => worldOn(ctx.docs.values(), ctx.today);
 
 /** Finds an item by id, id prefix (6+ characters) or exact title, ignoring case. */
 export function resolve(w: World, ref: string, types?: readonly Type[]): Item {

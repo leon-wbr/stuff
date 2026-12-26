@@ -11,8 +11,18 @@ import {
 import { shortcutLabel } from "@stuff/core/keys";
 import { chain } from "@stuff/core/actions";
 import { toDate } from "@stuff/core/days";
-import { list, progress, withTag, type Section, type Task, type World } from "@stuff/core/lists";
-import type { View } from "@stuff/core/machine";
+import {
+  list,
+  logged,
+  loggedIn,
+  progress,
+  selectionAfter,
+  withTag,
+  type Section,
+  type Task,
+  type World,
+} from "@stuff/core/lists";
+import { FADE, type View } from "@stuff/core/machine";
 import type { Day, Id } from "@stuff/core/model";
 import {
   add,
@@ -30,7 +40,7 @@ import { BUILT_IN } from "@stuff/core/search";
 import { Button } from "@stuff/ui/components/button";
 import { ContextMenu, ContextMenuTrigger } from "@stuff/ui/components/context-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@stuff/ui/components/popover";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Stuff, useChange, useWorld } from "./app.ts";
 import { Editor, Notes } from "./Editor.tsx";
 import { dayLabel, monthLabel } from "./format.ts";
@@ -42,15 +52,22 @@ import { usePanel } from "./ui.tsx";
 export const DRAG_TYPE = "application/x-stuff-ids";
 export const NEW_TYPE = "application/x-stuff-new";
 
-export function sectionsFor(w: World, view: View, today: Day): Section[] {
+/** The key of the section with a project's or area's logged items. */
+export const LOGGED = "logged";
+
+const loggedItems = (w: World, view: View) =>
+  /^(project|area):/.test(view) ? loggedIn(w, view.split(":")[1]!) : [];
+
+export function sectionsFor(w: World, view: View, today: Day, showLogged: boolean): Section[] {
   if (view.startsWith("tag:")) {
     const tag = view.slice(4);
     const all = [...w.todos, ...w.projects].filter(
-      (t) => t.status === "open" && !t.trashed && !(t.type === "todo" && t.repeat),
+      (t) => !logged(w, t) && !t.trashed && !(t.type === "todo" && t.repeat),
     );
     return withTag([{ key: "tag", items: all }], w, tag);
   }
-  return list(w, view as Exclude<View, `tag:${string}`>, today);
+  const sections = list(w, view as Exclude<View, `tag:${string}`>, today);
+  return showLogged ? [...sections, { key: LOGGED, items: loggedItems(w, view) }] : sections;
 }
 
 /** Where a new item goes, or where a dropped item lands, in a section of this view. */
@@ -96,6 +113,7 @@ function SectionHeader({ section, view, today }: { section: Section; view: View;
         This Evening
       </div>
     );
+  if (section.key === LOGGED) return <LoggedToggle open count={section.items.length} />;
   if (!section.title) return null;
   const heading = view.startsWith("project:") && section.ref;
   return (
@@ -133,6 +151,21 @@ function SectionHeader({ section, view, today }: { section: Section; view: View;
         </Popover>
       )}
     </div>
+  );
+}
+
+function LoggedToggle({ open, count }: { open?: boolean; count: number }) {
+  const { send } = Stuff.useActorRef();
+  if (!count) return null;
+  return (
+    <button
+      type="button"
+      aria-expanded={!!open}
+      onClick={() => send({ type: "showLogged", show: !open })}
+      className="mt-6 mb-1 rounded-md px-2 py-1 text-meta text-muted-foreground hover:bg-muted hover:text-foreground"
+    >
+      {open ? "Hide logged items" : `Show ${count} logged ${count === 1 ? "item" : "items"}`}
+    </button>
   );
 }
 
@@ -271,9 +304,28 @@ export function ListView() {
   const { send } = Stuff.useActorRef();
   const change = useChange();
   const { open, sidebar, toggleSidebar } = usePanel();
-  const { view, today, selection, editing } = Stuff.useSelector((s) => s.context);
-  const sections = useMemo(() => sectionsFor(w, view, today), [w, view, today]);
+  const { view, today, selection, editing, showLogged, lingering } = Stuff.useSelector(
+    (s) => s.context,
+  );
+  const fading = Stuff.useSelector((s) => s.matches({ linger: "fading" }));
+  const sections = useMemo(
+    () => sectionsFor(w, view, today, showLogged),
+    [w, view, today, showLogged],
+  );
   const order = useMemo(() => sections.flatMap((s) => s.items.map((t) => t.id)), [sections]);
+  const leaves = (t: Task) =>
+    fading && t.status !== "open" && lingering.has(t.id) && view !== "logbook" && view !== "trash";
+  useEffect(() => {
+    const leaving = new Set(sections.flatMap((s) => s.items.filter(leaves).map((t) => t.id)));
+    if (!selection.some((id) => leaving.has(id))) return;
+    const ids = selectionAfter(order, selection, leaving);
+    send({ type: "select", ids });
+    const row = document.activeElement?.closest<HTMLElement>("[role=option]");
+    if (row && leaving.has(row.dataset.id!))
+      document
+        .querySelector<HTMLElement>(`[role=option][data-id="${ids[0]}"] button`)
+        ?.focus({ preventScroll: true });
+  }, [fading]);
   const [drop, setDrop] = useState<{ section: string; at: number } | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
   const field = view === "today" ? "todayIndex" : "index";
@@ -330,6 +382,7 @@ export function ListView() {
   const dragOver = (e: React.DragEvent, section: string, at: number) => {
     if (!e.dataTransfer.types.includes(DRAG_TYPE) && !e.dataTransfer.types.includes(NEW_TYPE))
       return;
+    if (section === LOGGED) return;
     e.preventDefault();
     if (drop?.section !== section || drop.at !== at) setDrop({ section, at });
   };
@@ -397,41 +450,46 @@ export function ListView() {
                 {section.items.map((task: Task, i) => (
                   <div
                     key={task.id}
+                    style={{ transitionDuration: `${FADE}ms` }}
+                    className={`grid grid-cols-[minmax(0,1fr)] transition-[grid-template-rows,opacity] motion-reduce:transition-none ${leaves(task) ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]"}`}
                     onDragOver={(e) => {
                       const rect = e.currentTarget.getBoundingClientRect();
                       dragOver(e, section.key, e.clientY < rect.top + rect.height / 2 ? i : i + 1);
                     }}
                     onDrop={(e) => onDrop(e, section, drop?.at ?? i)}
                   >
-                    {indicator(section.key, i)}
-                    {editing === task.id ? (
-                      <Editor task={task} w={w} today={today} />
-                    ) : (
-                      <Row
-                        task={task}
-                        w={w}
-                        today={today}
-                        context={context}
-                        selected={selection.includes(task.id)}
-                        onSelect={(e) => select(task.id, e)}
-                        onOpen={() =>
-                          task.type === "project" && view !== `project:${task.id}`
-                            ? send({ type: "view", view: `project:${task.id}` })
-                            : send({ type: "edit", id: task.id })
-                        }
-                        onDragStart={(e) => {
-                          const ids = selection.includes(task.id) ? selection : [task.id];
-                          e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(ids));
-                          e.dataTransfer.effectAllowed = "move";
-                        }}
-                      />
-                    )}
-                    {i === section.items.length - 1 && indicator(section.key, i + 1)}
+                    <div className={leaves(task) ? "min-h-0 overflow-hidden" : ""}>
+                      {indicator(section.key, i)}
+                      {editing === task.id ? (
+                        <Editor task={task} w={w} today={today} />
+                      ) : (
+                        <Row
+                          task={task}
+                          w={w}
+                          today={today}
+                          context={section.key === LOGGED ? LOGGED : context}
+                          selected={selection.includes(task.id)}
+                          onSelect={(e) => select(task.id, e)}
+                          onOpen={() =>
+                            task.type === "project" && view !== `project:${task.id}`
+                              ? send({ type: "view", view: `project:${task.id}` })
+                              : send({ type: "edit", id: task.id })
+                          }
+                          onDragStart={(e) => {
+                            const ids = selection.includes(task.id) ? selection : [task.id];
+                            e.dataTransfer.setData(DRAG_TYPE, JSON.stringify(ids));
+                            e.dataTransfer.effectAllowed = "move";
+                          }}
+                        />
+                      )}
+                      {i === section.items.length - 1 && indicator(section.key, i + 1)}
+                    </div>
                   </div>
                 ))}
                 {!section.items.length && indicator(section.key, 0)}
               </section>
             ))}
+            {!showLogged && <LoggedToggle count={loggedItems(w, view).length} />}
           </ContextMenuTrigger>
           <TargetMenu target={target} />
         </ContextMenu>

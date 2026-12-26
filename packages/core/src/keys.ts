@@ -30,6 +30,7 @@ export type Command =
   | "undo"
   | "redo"
   | "toggleSidebar"
+  | "logCompleted"
   | `go:${number}`;
 
 /** Things-style shortcuts. `Mod` is Cmd on macOS. */
@@ -66,6 +67,7 @@ export const SHORTCUTS: Record<string, Command> = {
   "Mod+Z": "undo",
   "Mod+Shift+Z": "redo",
   "Mod+Ctrl+S": "toggleSidebar",
+  "Mod+Shift+Y": "logCompleted",
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => [`Mod+${n}`, `go:${n}` as const])),
 };
 
