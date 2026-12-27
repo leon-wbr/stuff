@@ -93,6 +93,10 @@ export interface Settings extends Base {
   relays: RelaySetting[] | null;
   theme: "system" | "light" | "dark";
   themeName: string;
+  /** When finished items leave their lists for the Logbook. */
+  logbook: "immediately" | "daily" | "manually";
+  /** Items finished before this (ms) are logged, whatever `logbook` says. */
+  loggedBefore: number;
 }
 
 export type Item = Todo | Project | Heading | Area | Tag | ChecklistItem | Settings;
@@ -133,7 +137,14 @@ export const DEFAULTS: { [K in Type]: Fields<ItemOf<K>> } = {
   area: { title: "", index: "a0", tags: [], trashed: false },
   tag: { title: "", parent: null, index: "a0", shortcut: "", trashed: false },
   checklist: { title: "", todo: null, done: false, index: "a0", trashed: false },
-  settings: { relays: null, theme: "system", themeName: DEFAULT_THEME, trashed: false },
+  settings: {
+    relays: null,
+    theme: "system",
+    themeName: DEFAULT_THEME,
+    logbook: "immediately",
+    loggedBefore: 0,
+    trashed: false,
+  },
 };
 
 export const SETTINGS_ID = "settings";

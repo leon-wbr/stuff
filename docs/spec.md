@@ -29,7 +29,7 @@ Every object is a document `{ id, type, fields }` where each field is `{ v: valu
 | `area`      | title, index, tags, trashed                                                                                                                                                                                                                                                                                                                |
 | `tag`       | title, parent, index, shortcut                                                                                                                                                                                                                                                                                                             |
 | `checklist` | title, todo, done, index                                                                                                                                                                                                                                                                                                                   |
-| `settings`  | relays, theme                                                                                                                                                                                                                                                                                                                              |
+| `settings`  | relays, theme, themeName, logbook (`immediately`/`daily`/`manually`), loggedBefore (ms)                                                                                                                                                                                                                                                    |
 
 Any type may carry `deleted: true` (a tombstone). `index` and `todayIndex` are fractional-index strings (`fractional-indexing`), so moving an item writes one field of one object.
 
@@ -42,7 +42,9 @@ Pure selectors in `core/lists.ts`, given today's date:
 - **Upcoming**: when > today, grouped by day for the next week, then by month; repeating to-dos also show their next dates.
 - **Anytime**: open, start `anytime`, when unset or ≤ today; grouped by area and project.
 - **Someday**: start `someday`.
-- **Logbook**: completed or canceled, newest first. Items finished today stay in their list until tomorrow, like Things.
+- **Logbook**: completed or canceled, newest first. When a finished item leaves its own list is the synced setting "Move completed items to Logbook", one rule for the app and the CLI (`doneSince` in `core/lists.ts`): **Immediately** (the default) at once; **Daily** at midnight; **Manually** at the next Log Completed (⇧⌘Y), which also works under Daily. Log Completed sets `loggedBefore` to now: items finished before it are logged. Changing the setting moves `loggedBefore` along, so items already logged don't come back.
+- **The fade**: under Immediately the edit is saved at once, but the window it was made in shows the item for another 1.5 s, then fades it out (`linger` in `core/machine.ts`). Each new edit starts the wait again for all of them. An item open in the editor stays until it's closed. Other windows and Macs drop it straight away.
+- **Logged items of a project or area**: its finished items that its list no longer shows, newest first, behind "Show logged items" at the bottom.
 - **Repeating**: a hidden template carries the rule and the next date; `spawnDue` creates each instance on its day with an id derived from template id + date, so two Macs create the same object. After-completion templates get their next date when the instance is completed.
 - **Trash**: trashed.
 

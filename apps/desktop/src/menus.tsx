@@ -354,23 +354,30 @@ function ViewItems({ view, onRename }: { view: View; onRename?(): void }) {
         <CollapseItem id={id} nested={childTags(w, id).length > 0} />
       </>
     );
-  const where = NEW_IN[view];
-  if (where)
-    return (
-      <Item onClick={() => newTodo(where, view)} shortcut="newTodo">
-        New To-Do
-      </Item>
-    );
   if (view === "trash")
     return (
       <Item destructive onClick={() => change(emptyTrash)}>
         Empty Trash
       </Item>
     );
+  const where = NEW_IN[view];
   return (
-    <Item onClick={() => perform("find")} shortcut="find">
-      Quick Find
-    </Item>
+    <>
+      {where ? (
+        <Item onClick={() => newTodo(where, view)} shortcut="newTodo">
+          New To-Do
+        </Item>
+      ) : (
+        <Item onClick={() => perform("find")} shortcut="find">
+          Quick Find
+        </Item>
+      )}
+      {(w.settings?.logbook ?? "immediately") !== "immediately" && (
+        <Item onClick={() => perform("logCompleted")} shortcut="logCompleted">
+          Log Completed
+        </Item>
+      )}
+    </>
   );
 }
 

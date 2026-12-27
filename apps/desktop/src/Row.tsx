@@ -15,15 +15,8 @@ import { useChange } from "./app.ts";
 import { dayLabel, deadlineLabel, stoppedLabel } from "./format.ts";
 import { ProgressRing } from "./icons.tsx";
 
-export function Checkbox({
-  task,
-  onToggle,
-  disabled,
-}: {
-  task: Task;
-  onToggle(): void;
-  disabled?: boolean;
-}) {
+export function Checkbox({ task, disabled }: { task: Task; disabled?: boolean }) {
+  const change = useChange();
   const done = task.status !== "open";
   return (
     <button
@@ -34,7 +27,7 @@ export function Checkbox({
       disabled={disabled}
       onClick={(e) => {
         e.stopPropagation();
-        onToggle();
+        change(setStatus([task.id], done ? task.status : "completed"));
       }}
       className={`grid size-(--checkbox-size) shrink-0 place-items-center rounded-(--checkbox-radius) border-[1.5px] transition-colors ${
         done
@@ -65,7 +58,7 @@ export interface RowProps {
   today: Day;
   selected: boolean;
   /** Which context the row is shown in, to decide what meta to show. */
-  context: "list" | "project" | "today" | "upcoming" | "logbook";
+  context: "list" | "project" | "today" | "upcoming" | "logbook" | "logged";
   onSelect(e: React.MouseEvent): void;
   onOpen(): void;
   onDragStart(e: React.DragEvent): void;
@@ -81,7 +74,6 @@ export function Row({
   onOpen,
   onDragStart,
 }: RowProps) {
-  const change = useChange();
   const done = task.status !== "open";
   const checklist = task.type === "todo" ? checklistOf(w, task.id) : [];
   const parent =
@@ -115,13 +107,9 @@ export function Row({
           <ProgressRing {...progress(w, task.id)} status={task.status} />
         </button>
       ) : (
-        <Checkbox
-          task={task}
-          disabled={task.type === "todo" && !!task.repeat}
-          onToggle={() => change(setStatus([task.id], "completed"))}
-        />
+        <Checkbox task={task} disabled={!!task.repeat} />
       )}
-      {context === "logbook" && task.stopped && (
+      {(context === "logbook" || context === "logged") && task.stopped && (
         <span className="w-12 shrink-0 text-xs text-muted-foreground">
           {stoppedLabel(task.stopped)}
         </span>
@@ -165,7 +153,7 @@ export function Row({
         </span>
       )}
       <span className="flex-1" />
-      {context !== "project" && parent && "title" in parent && (
+      {context !== "project" && context !== "logged" && parent && "title" in parent && (
         <span className="max-w-40 shrink-0 truncate text-meta text-muted-foreground">
           {parent.title}
         </span>

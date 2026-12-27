@@ -15,5 +15,5 @@ export function reminderAt(t: Todo): number | null {
 export const dueReminders = (w: World, from: number, to: number) =>
   w.todos.filter((t) => {
     const at = reminderAt(t);
-    return at !== null && at > from && at <= to && active(w, t);
+    return at !== null && at > from && at <= to && t.status === "open" && active(w, t);
   });

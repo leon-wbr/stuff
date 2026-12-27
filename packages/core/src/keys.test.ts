@@ -30,6 +30,7 @@ describe("shortcuts", () => {
     expect(commandFor(key("s", { metaKey: true }))).toBe("when");
     expect(commandFor(key("D", { metaKey: true, shiftKey: true }))).toBe("deadline");
     expect(commandFor(key("M", { metaKey: true, shiftKey: true }))).toBe("move");
+    expect(commandFor(key("Y", { metaKey: true, shiftKey: true }))).toBe("logCompleted");
     expect(commandFor(key("2", { metaKey: true }))).toBe("go:2");
   });
 

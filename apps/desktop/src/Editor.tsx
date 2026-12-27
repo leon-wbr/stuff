@@ -10,7 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import { checklistOf, type Task, type World } from "@stuff/core/lists";
 import type { Day, Id } from "@stuff/core/model";
-import { add, destroy, set, setStatus } from "@stuff/core/ops";
+import { add, destroy, set } from "@stuff/core/ops";
 import { Popover, PopoverContent, PopoverTrigger } from "@stuff/ui/components/popover";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
@@ -250,7 +250,7 @@ export function Editor({ task, w, today }: { task: Task; w: World; today: Day })
       className="my-2 flex flex-col gap-2 rounded-xl bg-card px-3 py-3 shadow-editor"
     >
       <div className="flex items-center gap-2.5">
-        <Checkbox task={task} onToggle={() => change(setStatus([task.id], "completed"))} />
+        <Checkbox task={task} />
         <input
           {...title}
           autoFocus={!task.title}

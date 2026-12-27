@@ -1,5 +1,4 @@
-import { toDate } from "@stuff/core/days";
-import { world } from "@stuff/core/lists";
+import { worldOn } from "@stuff/core/lists";
 import { appMachine, type View } from "@stuff/core/machine";
 import type { Op } from "@stuff/core/ops";
 import type { ThemeFile } from "@stuff/core/theme";
@@ -45,11 +44,8 @@ export const themesFolder = {
 export function useWorld() {
   const docs = Stuff.useSelector((s) => s.context.docs);
   const today = Stuff.useSelector((s) => s.context.today);
-  return useMemo(() => {
-    const w = world(docs.values());
-    w.keepDoneSince = toDate(today).getTime();
-    return w;
-  }, [docs, today]);
+  const lingering = Stuff.useSelector((s) => s.context.lingering);
+  return useMemo(() => ({ ...worldOn(docs.values(), today), lingering }), [docs, today, lingering]);
 }
 
 export function useChange() {

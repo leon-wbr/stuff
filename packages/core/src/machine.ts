@@ -1,10 +1,10 @@
 import { assign, fromCallback, fromPromise, setup } from "xstate";
 import { dayOf } from "./days";
-import { equal, merge, parseDoc, type Doc } from "./doc";
+import { equal, materialize, merge, parseDoc, type Doc } from "./doc";
 import { hlc, type Clock } from "./hlc";
-import type { ListId } from "./lists";
+import type { ListId, Task } from "./lists";
 import type { Day, Id } from "./model";
-import { randomId, type Ctx, type Op } from "./ops";
+import { randomId, settingsIn, type Ctx, type Op } from "./ops";
 import { spawnDue } from "./repeat";
 import { record, revert, type Entry } from "./undo";
 
@@ -31,6 +31,10 @@ export interface Context {
   view: View;
   selection: Id[];
   editing: Id | null;
+  /** Whether a project or area shows its logged items. */
+  showLogged: boolean;
+  /** Items finished in this window that would be logged at once; they stay until the fade is over. */
+  lingering: ReadonlySet<Id>;
   /** This window's edits, newest last. Only local edits; sync and other windows don't add to it. */
   undo: Entry[];
   redo: Entry[];
@@ -44,6 +48,7 @@ export type Event =
   | { type: "view"; view: View }
   | { type: "select"; ids: Id[] }
   | { type: "edit"; id: Id | null }
+  | { type: "showLogged"; show: boolean }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "tick" };
@@ -63,6 +68,24 @@ const applied = (docs: Map<Id, Doc>, changed: Doc[]) => {
 };
 
 const HISTORY = 100;
+/** How long a ticked item stays, so a wrong click can be undone by clicking again. */
+const LINGER = 1500;
+export const FADE = 300;
+
+const NONE: ReadonlySet<Id> = new Set();
+
+function lingering({ docs, lingering }: Context, changed: Doc[]) {
+  if (settingsIn(docs).logbook !== "immediately") return NONE;
+  const ids = new Set(lingering);
+  const done = (doc: Doc) => (materialize(doc) as Task).status !== "open";
+  for (const doc of changed) {
+    const before = docs.get(doc.id);
+    if (!before || (doc.type !== "todo" && doc.type !== "project")) continue;
+    if (!done(doc)) ids.delete(doc.id);
+    else if (!done(before)) ids.add(doc.id);
+  }
+  return ids;
+}
 
 type KeyCommand = { command: "generate_key" | "import_key"; nsec?: string };
 
@@ -99,6 +122,7 @@ export function appMachine(deps: Deps, view: View = "today") {
           deps.save(changed, true).catch((e) => console.error("save failed", e));
           return {
             docs: applied(context.docs, changed),
+            lingering: lingering(context, changed),
             undo: [...context.undo, record(context.docs, changed)].slice(-HISTORY),
             redo: [],
             error: undefined,
@@ -115,6 +139,7 @@ export function appMachine(deps: Deps, view: View = "today") {
         if (changed.length) deps.save(changed, true).catch((e) => console.error("save failed", e));
         return {
           docs: applied(context.docs, changed),
+          lingering: lingering(context, changed),
           [from]: context[from].slice(0, -1),
           [to]: [...context[to], record(context.docs, changed)],
         };
@@ -137,18 +162,14 @@ export function appMachine(deps: Deps, view: View = "today") {
       view,
       selection: [],
       editing: null,
+      showLogged: false,
+      lingering: NONE,
       undo: [],
       redo: [],
     },
     on: {
-      view: { actions: assign({ view: ({ event }) => event.view, selection: [], editing: null }) },
       select: { actions: assign({ selection: ({ event }) => event.ids }) },
-      edit: {
-        actions: assign({
-          editing: ({ event }) => event.id,
-          selection: ({ event, context }) => (event.id ? [event.id] : context.selection),
-        }),
-      },
+      showLogged: { actions: assign({ showLogged: ({ event }) => event.show }) },
     },
     states: {
       key: {
@@ -243,6 +264,44 @@ export function appMachine(deps: Deps, view: View = "today") {
               tick: { actions: [assign({ today }), "spawnRepeats"] },
             },
           },
+        },
+      },
+      /** Ticked items wait, all of them again after each edit, then fade and leave together. */
+      linger: {
+        initial: "idle",
+        on: {
+          view: {
+            target: ".idle",
+            actions: assign({
+              view: ({ event }) => event.view,
+              selection: [],
+              editing: null,
+              showLogged: false,
+              lingering: NONE,
+            }),
+          },
+          edit: {
+            target: ".waiting",
+            actions: assign({
+              editing: ({ event }) => event.id,
+              selection: ({ event, context }) => (event.id ? [event.id] : context.selection),
+            }),
+          },
+          change: ".waiting",
+          undo: ".waiting",
+          redo: ".waiting",
+        },
+        states: {
+          idle: {},
+          waiting: {
+            after: {
+              [LINGER]: {
+                guard: ({ context }) => !context.lingering.has(context.editing ?? ""),
+                target: "fading",
+              },
+            },
+          },
+          fading: { after: { [FADE]: { target: "idle", actions: assign({ lingering: NONE }) } } },
         },
       },
     },
