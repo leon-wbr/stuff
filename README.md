@@ -22,7 +22,7 @@ You need:
 
 - macOS with the Xcode Command Line Tools (`xcode-select --install`)
 - [Rust](https://rustup.rs) (stable)
-- Node.js 24 or newer (`.nvmrc`) and [pnpm](https://pnpm.io) 12 (`corepack enable` picks the version pinned in `package.json`)
+- Node.js 24 or newer (`.nvmrc`) and [pnpm](https://pnpm.io) 12 (`npm install -g pnpm@12`; it switches to the version pinned in `package.json`)
 
 Then:
 

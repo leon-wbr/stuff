@@ -17,7 +17,7 @@
     "@phosphor-icons/react": "catalog:",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
-    "shadcn": "4.23.0",
+    "shadcn": "4.24.1",
     "tailwind-merge": "catalog:",
     "tw-animate-css": "catalog:"
   },
